@@ -1,0 +1,204 @@
+# yamllint disable rule:line-length
+---
+volumes:
+  pg_data:
+  pgadmin_data:
+  redis_data:
+  grafana_data:
+  sequin_config:
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE}
+    container_name: postgres
+    ports:
+      - "5432:5432"
+    command:
+      [
+        "postgres",
+        "-c",
+        "wal_level=logical",
+        "-c",
+        "max_wal_senders=10",
+        "-c",
+        "max_replication_slots=10",
+      ]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      # - ./postgres-init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 2s
+      retries: 5
+      start_period: 2s
+      start_interval: 1s
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: pgadmin
+    depends_on:
+      - postgres
+    ports:
+      - "8080:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      - ./pgadmin/servers.json:/pgadmin4/servers.json
+      - ./pgadmin/pgpass:/pgpass
+      - ./sql:/home/sql
+
+  db-init:
+    image: postgres:16
+    container_name: db-init
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./postgres-init/init.sql:/init.sql
+      - ./postgres-init/init-cdc.sql:/init-cdc.sql
+      - ./postgres-init/db-init.sh:/db-init.sh
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_DB: ${POSTGRES_DB}
+    command: ["bash", "/db-init.sh"]
+    restart: on-failure
+
+  sequin-init:
+    image: alpine:3.21
+    container_name: sequin-init
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      SEQUIN_ADMIN_USER: ${SEQUIN_ADMIN_USER}
+      SEQUIN_ADMIN_PASSWORD: ${SEQUIN_ADMIN_PASSWORD}
+      CONFLUENT_KAFKA_USERNAME: ${CONFLUENT_KAFKA_USERNAME}
+      CONFLUENT_KAFKA_PASSWORD: ${CONFLUENT_KAFKA_PASSWORD}
+      CONFLUENT_KAFKA_TOPIC: ${CONFLUENT_KAFKA_TOPIC}
+      NOTIFICATION_SIGNATURE: ${NOTIFICATION_SIGNATURE}
+    volumes:
+      - ./sequin/config.yml.tpl:/templates/config.yml.tpl:ro
+      - sequin_config:/output
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        apk add --no-cache gettext > /dev/null 2>&1
+        envsubst < /templates/config.yml.tpl > /output/config.yml
+        echo 'Sequin config generated.'
+    restart: "no"
+
+  sequin:
+    image: sequin/sequin:latest
+    ports:
+      - "7376:7376"
+    environment:
+      PG_HOSTNAME: postgres
+      PG_DATABASE: ${POSTGRES_DB}
+      PG_PORT: 5432
+      PG_USERNAME: ${POSTGRES_USER}
+      PG_PASSWORD: ${POSTGRES_PASSWORD}
+      POOL_SIZE: 20
+      REDIS_SECRET_KEY_BASE: ${REDIS_SECRET_KEY_BASE}
+      REDIS_VAULT_KEY: ${REDIS_VAULT_KEY}
+      REDIS_URL: redis://redis:6379
+      CONFIG_FILE_PATH: /config/config.yml
+    volumes:
+      - sequin_config:/config:ro
+    depends_on:
+      sequin-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.7.7
+    container_name: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+
+  kafka:
+    image: confluentinc/cp-kafka:7.7.7
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,HOST://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,HOST://localhost:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+  connect:
+    image: debezium/connect:2.7.3.Final
+    container_name: kafka-connect
+    depends_on:
+      - kafka
+      - postgres
+    ports:
+      - "8083:8083"
+    environment:
+      BOOTSTRAP_SERVERS: kafka:29092
+      GROUP_ID: 1
+      CONFIG_STORAGE_TOPIC: connect_configs
+      OFFSET_STORAGE_TOPIC: connect_offsets
+      STATUS_STORAGE_TOPIC: connect_status
+      CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      STATUS_STORAGE_REPLICATION_FACTOR: 1
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka-ui
+    depends_on:
+      - kafka
+      - connect
+    ports:
+      - "8081:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      KAFKA_CLUSTERS_0_KAFKACONNECT_0_NAME: debezium
+      KAFKA_CLUSTERS_0_KAFKACONNECT_0_ADDRESS: http://kafka-connect:8083
+
+  redis:
+    image: redis:7
+    ports:
+      - "7378:6379"
+    command: ["redis-server", "--port", "6379"]
+    volumes:
+      - redis_data:/data
+
+  prometheus:
+    image: prom/prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/grafana_datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml
+      - ./grafana/grafana_dashboard.yml:/etc/grafana/provisioning/dashboards/dashboard.yml
+      - ./grafana/dashboard.json:/etc/grafana/dashboards/dashboards/sequin.json

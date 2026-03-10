@@ -1,0 +1,14 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Local Postgres",
+      "Group": "Servers",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "engine_rch",
+      "Username": "dbInstall",
+      "SSLMode": "prefer",
+      "PassFile": "/pgpass"
+    }
+  }
+}

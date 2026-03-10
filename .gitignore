@@ -1,0 +1,4 @@
+.env
+pgpass
+sequin/config.yml
+sequin/config-func.yml
