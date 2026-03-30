@@ -11,7 +11,7 @@
 
     "plugin.name": "pgoutput",
     "publication.name": "notifications_publication",
-    "slot.name": "notifications_outbox_slot",
+    "slot.name": "notifications_post_slot",
     "publication.autocreate.mode": "disabled",
 
     "schema.include.list": "notifier,event_notifier",

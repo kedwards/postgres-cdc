@@ -11,7 +11,7 @@
 
     "plugin.name": "pgoutput",
     "publication.name": "${KC_POSTGRES_PUBLICATION_NAME}",
-    "slot.name": "${KC_POSTGRES_SLOT_NAME}",
+    "slot.name": "${KC_OUTBOX_SLOT_NAME}",
     "publication.autocreate.mode": "disabled",
 
     "schema.include.list": "notifier,event_notifier",

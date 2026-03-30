@@ -49,6 +49,18 @@ BEGIN
   END IF;
 END $$;
 
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_replication_slots WHERE slot_name = 'notifications_post_slot'
+  ) THEN
+    PERFORM pg_create_logical_replication_slot('notifications_post_slot', 'pgoutput');
+    RAISE NOTICE 'Created replication slot notifications_post_slot';
+  ELSE
+    RAISE NOTICE 'Replication slot notifications_post_slot already exists, skipping';
+  END IF;
+END $$;
+
 -- Outbox publication (native outbox pattern) --------------------------------
 DO $$
 BEGIN
@@ -76,3 +88,4 @@ END $$;
 
 -- Replica identity -----------------------------------------------------------
 ALTER TABLE notifier."Notifications" REPLICA IDENTITY FULL;
+ALTER TABLE event_notifier."Notifications" REPLICA IDENTITY FULL;
