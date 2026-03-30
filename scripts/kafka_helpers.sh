@@ -75,11 +75,20 @@ kc-resume() {
   echo "Resumed $name"
 }
 
-# Restart a connector
+# Restart a connector and all its failed tasks
 #   kc-restart <connector-name>
 kc-restart() {
   local name="${1:?Usage: kc-restart <connector-name>}"
-  _kc_curl -X POST "$KAFKA_CONNECT_URL/$name/restart" | jq .
+  _kc_curl -X POST "$KAFKA_CONNECT_URL/$name/restart?includeTasks=true&onlyFailed=true" | jq .
+}
+
+# Restart a specific task (useful when a task is FAILED)
+#   kc-restart-task <connector-name> [task-id]   (task-id defaults to 0)
+kc-restart-task() {
+  local name="${1:?Usage: kc-restart-task <connector-name> [task-id]}"
+  local task="${2:-0}"
+  _kc_curl -X POST "$KAFKA_CONNECT_URL/$name/tasks/$task/restart"
+  echo "Restarted $name task $task"
 }
 
 # Create/register a connector from a JSON file
@@ -110,4 +119,72 @@ kc-update() {
     -d "$(jq '.config' "$file")" | jq .
 }
 
-echo "Kafka Connect helpers loaded. Commands: kc-list, kc-status, kc-config, kc-delete, kc-pause, kc-resume, kc-restart, kc-create, kc-update"
+# Show kafka-connect container logs (local Docker only)
+#   kc-logs [lines]          — last N lines (default 100)
+#   kc-logs -f               — follow (tail -f style)
+kc-logs() {
+  if ! _kc_is_remote; then
+    local lines=100
+    local follow=false
+    for arg in "$@"; do
+      case "$arg" in
+        -f|--follow) follow=true ;;
+        [0-9]*) lines="$arg" ;;
+      esac
+    done
+    if $follow; then
+      docker logs -f --tail "$lines" kafka-connect
+    else
+      docker logs --tail "$lines" kafka-connect
+    fi
+  else
+    echo "kc-logs is only available for local Docker environments." >&2
+    return 1
+  fi
+}
+
+# Show only ERROR lines from kafka-connect logs
+#   kc-logs-errors [lines]
+kc-logs-errors() {
+  if ! _kc_is_remote; then
+    local lines="${1:-500}"
+    docker logs --tail "$lines" kafka-connect 2>&1 | grep -i "ERROR\|Exception\|WARN"
+  else
+    echo "kc-logs-errors is only available for local Docker environments." >&2
+    return 1
+  fi
+}
+
+# Show logs filtered for a specific connector name
+#   kc-logs-connector <connector-name> [lines]
+kc-logs-connector() {
+  local name="${1:?Usage: kc-logs-connector <connector-name> [lines]}"
+  if ! _kc_is_remote; then
+    local lines="${2:-500}"
+    docker logs --tail "$lines" kafka-connect 2>&1 | grep -i "$name"
+  else
+    echo "kc-logs-connector is only available for local Docker environments." >&2
+    return 1
+  fi
+}
+
+# Show messages in a connector's Dead Letter Queue
+#   kc-dlq <dlq-topic> [max-messages]
+kc-dlq() {
+  local topic="${1:?Usage: kc-dlq <dlq-topic> [max-messages]}"
+  local max="${2:-10}"
+  if _kc_is_remote; then
+    echo "kc-dlq is only available for local Docker environments." >&2
+    return 1
+  fi
+  docker exec kafka kafka-console-consumer \
+    --bootstrap-server kafka:29092 \
+    --topic "$topic" \
+    --from-beginning \
+    --max-messages "$max" \
+    --property print.headers=true \
+    --property print.timestamp=true \
+    --timeout-ms 5000 2>/dev/null
+}
+
+echo "Kafka Connect helpers loaded. Commands: kc-list, kc-status, kc-config, kc-delete, kc-pause, kc-resume, kc-restart, kc-restart-task, kc-create, kc-update, kc-logs, kc-logs-errors, kc-logs-connector, kc-dlq"

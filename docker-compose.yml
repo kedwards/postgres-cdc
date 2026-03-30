@@ -64,6 +64,7 @@ services:
         condition: service_healthy
     volumes:
       - ./postgres-init/init.sql:/init.sql
+      - ./postgres-init/init-outbox.sql:/init-outbox.sql
       - ./postgres-init/init-cdc.sql:/init-cdc.sql
       - ./postgres-init/db-init.sh:/db-init.sh
     environment:
@@ -76,6 +77,7 @@ services:
   sequin-init:
     image: alpine:3.21
     container_name: sequin-init
+    profiles: [sequin]
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -99,6 +101,7 @@ services:
 
   sequin:
     image: sequin/sequin:latest
+    profiles: [sequin]
     ports:
       - "7376:7376"
     environment:
@@ -108,8 +111,8 @@ services:
       PG_USERNAME: ${POSTGRES_USER}
       PG_PASSWORD: ${POSTGRES_PASSWORD}
       POOL_SIZE: 20
-      REDIS_SECRET_KEY_BASE: ${REDIS_SECRET_KEY_BASE}
-      REDIS_VAULT_KEY: ${REDIS_VAULT_KEY}
+      SECRET_KEY_BASE: ${REDIS_SECRET_KEY_BASE}
+      VAULT_KEY: ${REDIS_VAULT_KEY}
       REDIS_URL: redis://redis:6379
       CONFIG_FILE_PATH: /config/config.yml
     volumes:
@@ -125,12 +128,14 @@ services:
   zookeeper:
     image: confluentinc/cp-zookeeper:7.7.7
     container_name: zookeeper
+    profiles: [debezium]
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
 
   kafka:
     image: confluentinc/cp-kafka:7.7.7
     container_name: kafka
+    profiles: [debezium]
     depends_on:
       - zookeeper
     ports:
@@ -144,8 +149,12 @@ services:
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
 
-  connect:
-    image: debezium/connect:2.7.3.Final
+  kafka-connect:
+    profiles: [debezium]
+    # image: debezium/connect:2.7.3.Final
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: kafka-connect
     depends_on:
       - kafka
@@ -165,9 +174,10 @@ services:
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
     container_name: kafka-ui
+    profiles: [debezium]
     depends_on:
       - kafka
-      - connect
+      - kafka-connect
     ports:
       - "8081:8080"
     environment:
@@ -178,6 +188,7 @@ services:
 
   redis:
     image: redis:7
+    profiles: [sequin]
     ports:
       - "7378:6379"
     command: ["redis-server", "--port", "6379"]
@@ -186,6 +197,7 @@ services:
 
   prometheus:
     image: prom/prometheus
+    profiles: [sequin]
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
     ports:
@@ -193,6 +205,7 @@ services:
 
   grafana:
     image: grafana/grafana
+    profiles: [sequin]
     ports:
       - "3000:3000"
     depends_on:

@@ -1,0 +1,18 @@
+{
+  "name": "http-notification-get",
+  "config": {
+    "connector.class": "com.engine.connect.sink.HttpNotificationSinkConnector",
+    "topics": "notifications.get",
+    "tasks.max": "1",
+    "http.timeout.seconds": "30",
+    "errors.retry.timeout": "60000",
+    "errors.retry.delay.max.ms": "10000",
+    "errors.tolerance": "all",
+    "errors.deadletterqueue.topic.name": "notifications.get.dlq",
+    "errors.deadletterqueue.topic.replication.factor": "1",
+    "errors.deadletterqueue.context.headers.enable": "true",
+    "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter.schemas.enable": "false"
+  }
+}

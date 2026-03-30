@@ -24,7 +24,7 @@ BEGIN
   END IF;
 END $$;
 
--- Replication slot -----------------------------------------------------------
+-- Replication slots ---------------------------------------------------------
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -34,6 +34,43 @@ BEGIN
     RAISE NOTICE 'Created replication slot notifications_slot';
   ELSE
     RAISE NOTICE 'Replication slot notifications_slot already exists, skipping';
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_replication_slots WHERE slot_name = 'notifications_outbox_slot'
+  ) THEN
+    PERFORM pg_create_logical_replication_slot('notifications_outbox_slot', 'pgoutput');
+    RAISE NOTICE 'Created replication slot notifications_outbox_slot';
+  ELSE
+    RAISE NOTICE 'Replication slot notifications_outbox_slot already exists, skipping';
+  END IF;
+END $$;
+
+-- Outbox publication (native outbox pattern) --------------------------------
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication WHERE pubname = 'outbox_publication'
+  ) THEN
+    CREATE PUBLICATION outbox_publication FOR TABLE outbox.events;
+    RAISE NOTICE 'Created publication outbox_publication';
+  ELSE
+    RAISE NOTICE 'Publication outbox_publication already exists, skipping';
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_replication_slots WHERE slot_name = 'notifications_native_outbox_slot'
+  ) THEN
+    PERFORM pg_create_logical_replication_slot('notifications_native_outbox_slot', 'pgoutput');
+    RAISE NOTICE 'Created replication slot notifications_native_outbox_slot';
+  ELSE
+    RAISE NOTICE 'Replication slot notifications_native_outbox_slot already exists, skipping';
   END IF;
 END $$;
 

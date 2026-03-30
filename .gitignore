@@ -2,3 +2,9 @@
 pgpass
 sequin/config.yml
 sequin/config-func.yml
+connectors/notifier.json
+connectors/engine-connector.json
+connectors/sample-debezium.json
+connectors/sample-http-sink-get.json
+connectors/sink-http-notification.json
+connectors/sink-kafka-notification.json
