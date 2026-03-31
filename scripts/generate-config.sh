@@ -31,7 +31,7 @@ source "$ENV_FILE"
 set +a
 
 # ── 3. Discover all *.tpl files under connectors/ ──────────────
-mapfile -t ALL_TPLS < <(find "$PROJECT_DIR/connectors" -name "*.tpl" | sort)
+mapfile -t ALL_TPLS < <(find "$PROJECT_DIR/debezium" -name "*.tpl" | sort)
 
 _generate() {
   local tpl="$1"
@@ -45,7 +45,7 @@ _names() {
     basename "${tpl%.tpl}"
   done
 }
-
+ pd
 if [[ $# -eq 0 ]]; then
   for tpl in "${ALL_TPLS[@]}"; do
     _generate "$tpl"

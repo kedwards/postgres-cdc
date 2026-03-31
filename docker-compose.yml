@@ -29,7 +29,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
       - pg_data:/var/lib/postgresql/data
-      # - ./postgres-init:/docker-entrypoint-initdb.d
+      # - ./postgres/postgres-init:/docker-entrypoint-initdb.d
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
@@ -54,19 +54,19 @@ services:
       - pgadmin_data:/var/lib/pgadmin
       - ./pgadmin/servers.json:/pgadmin4/servers.json
       - ./pgadmin/pgpass:/pgpass
-      - ./sql:/home/sql
+      - ./pgadmin/sql:/home/sql
 
   db-init:
-    image: postgres:16
+    image: postgres
     container_name: db-init
     depends_on:
       postgres:
         condition: service_healthy
     volumes:
-      - ./postgres-init/init.sql:/init.sql
-      - ./postgres-init/init-outbox.sql:/init-outbox.sql
-      - ./postgres-init/init-cdc.sql:/init-cdc.sql
-      - ./postgres-init/db-init.sh:/db-init.sh
+      - ./postgres/postgres-init/init.sql:/init.sql
+      - ./postgres/postgres-init/init-outbox.sql:/init-outbox.sql
+      - ./postgres/postgres-init/init-cdc.sql:/init-cdc.sql
+      - ./postgres/postgres-init/db-init.sh:/db-init.sh
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -153,7 +153,7 @@ services:
     profiles: [debezium]
     # image: debezium/connect:2.7.3.Final
     build:
-      context: .
+      context: ./debezium
       dockerfile: Dockerfile
     container_name: kafka-connect
     depends_on:

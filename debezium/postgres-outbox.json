@@ -1,5 +1,5 @@
 {
-  "name": "postgres-notifier-post",
+  "name": "postgres-notifications",
   "config": {
     "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
 
@@ -10,12 +10,12 @@
     "database.dbname": "engine_rch",
 
     "plugin.name": "pgoutput",
-    "publication.name": "notifications_publication",
-    "slot.name": "notifications_post_slot",
+    "publication.name": "outbox_publication",
+    "slot.name": "notifications_slot",
     "publication.autocreate.mode": "disabled",
 
-    "schema.include.list": "notifier,event_notifier",
-    "table.include.list": "notifier.Notifications,event_notifier.Notifications",
+    "schema.include.list": "outbox",
+    "table.include.list": "outbox.events",
     "topic.prefix": "LOCAL.NOTIFIER.NOTIFICATIONS",
 
     "tombstones.on.delete": "false",
@@ -25,20 +25,17 @@
     "value.converter": "org.apache.kafka.connect.json.JsonConverter",
     "value.converter.schemas.enable": "false",
 
-    "transforms": "unwrap,filterMethod,renameTopics",
+    "transforms": "outbox",
 
-    "transforms.unwrap.type": "io.debezium.transforms.ExtractNewRecordState",
-    "transforms.unwrap.drop.tombstones": "false",
-    "transforms.unwrap.delete.handling.mode": "none",
-    "transforms.unwrap.add.fields": "op",
-
-    "transforms.filterMethod.type": "io.debezium.transforms.Filter",
-    "transforms.filterMethod.language": "jsr223.groovy",
-    "transforms.filterMethod.condition": "value?.__op == 'c' && value?.Method == 'HttpPost'",
-
-    "transforms.renameTopics.type": "org.apache.kafka.connect.transforms.RegexRouter",
-    "transforms.renameTopics.regex": ".*",
-    "transforms.renameTopics.replacement": "notifications.post",
+    "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
+    "transforms.outbox.table.field.event.id": "id",
+    "transforms.outbox.table.field.event.key": "aggregateid",
+    "transforms.outbox.table.field.event.type": "type",
+    "transforms.outbox.table.field.event.payload": "payload",
+    "transforms.outbox.route.by.field": "aggregatetype",
+    "transforms.outbox.route.topic.replacement": "${routedByValue}",
+    "transforms.outbox.table.expand.json.payload": "true",
+    "transforms.outbox.table.fields.additional.placement": "aggregatetype:header:aggregateType,type:header:eventType",
 
     "topic.creation.default.cleanup.policy": "compact",
     "topic.creation.default.partitions": "1",
@@ -47,7 +44,7 @@
     "topic.creation.default.segment.ms": "600000",
 
     "errors.tolerance": "all",
-    "errors.deadletterqueue.topic.name": "notifications.post.dlq",
+    "errors.deadletterqueue.topic.name": "notifications.native.dlq",
     "errors.deadletterqueue.topic.replication.factor": "1",
     "errors.deadletterqueue.context.headers.enable": "true",
     "errors.log.enable": "true",

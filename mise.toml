@@ -1,0 +1,3 @@
+[tasks.generate-config]
+description = "Generate .env, connectors/notifier.json, and sequin/config.yml from templates"
+run = "scripts/generate-config.sh"
