@@ -16,9 +16,9 @@ databases:
     password: ${POSTGRES_PASSWORD}
     database: ${POSTGRES_DB}
     slot:
-      name: notifications_slot
+      name: outbox_slot
     publication:
-      name: notifications_publication
+      name: outbox_publication
 
 functions:
   - code: |
@@ -70,7 +70,7 @@ sinks:
       exclude_schemas:
       exclude_tables:
       include_tables:
-        - notifier.Notifications
+        - outbox.events
     transform: none
     destination:
       type: kafka
@@ -104,7 +104,7 @@ sinks:
       exclude_schemas:
       exclude_tables:
       include_tables:
-        - notifier.Notifications
+        - outbox.events
     transform: none
     destination:
       type: kafka
@@ -135,7 +135,7 @@ sinks:
       exclude_schemas:
       exclude_tables:
       include_tables:
-        - notifier.Notifications
+        - outbox.events
     transform: none
     destination:
       type: webhook
@@ -165,7 +165,7 @@ sinks:
       exclude_schemas:
       exclude_tables:
       include_tables:
-        - notifier.Notifications
+        - outbox.events
     transform: notification-transform
     destination:
       type: webhook

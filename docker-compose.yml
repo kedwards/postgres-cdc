@@ -128,16 +128,12 @@ services:
   zookeeper:
     image: confluentinc/cp-zookeeper:7.7.7
     container_name: zookeeper
-    profiles: [debezium]
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
 
   kafka:
     image: confluentinc/cp-kafka:7.7.7
     container_name: kafka
-    profiles: [debezium]
-    depends_on:
-      - zookeeper
     ports:
       - "9092:9092"
     environment:
@@ -199,7 +195,7 @@ services:
     image: prom/prometheus
     profiles: [sequin]
     volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./prometheus/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
     ports:
       - "9090:9090"
 

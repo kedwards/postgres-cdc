@@ -53,12 +53,12 @@ END $$;
 DO $$
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM pg_replication_slots WHERE slot_name = 'notifications_outbox_slot'
+    SELECT 1 FROM pg_replication_slots WHERE slot_name = 'outbox_slot'
   ) THEN
-    PERFORM pg_create_logical_replication_slot('notifications_outbox_slot', 'pgoutput');
-    RAISE NOTICE 'Created replication slot notifications_outbox_slot';
+    PERFORM pg_create_logical_replication_slot('outbox_slot', 'pgoutput');
+    RAISE NOTICE 'Created replication slot utbox_slot';
   ELSE
-    RAISE NOTICE 'Replication slot notifications_outbox_slot already exists, skipping';
+    RAISE NOTICE 'Replication slot outbox_slot already exists, skipping';
   END IF;
 END $$;
 
